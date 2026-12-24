@@ -6,6 +6,34 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-24
+
+### Added
+- native macOS 26 Liquid Glass popover with four semantic layer tiles (`Link`, `DNS`, `Internet`, `Quality`), circular glass quick actions, and a right-click / Control-click context menu
+- interactive Swift Charts for `Ping`, `Jitter`, `Reliability`, and `Overview` with synchronized hover scrubbing and per-target contributor readings
+- native macOS 26 grouped `Form` panes and `Tab` navigation in `Settings…`
+- multi-line diagnostic summary export including `Paused` / `Stale` status
+- cancellable `dnssd` (`DNSServiceGetAddrInfo`) DNS probing with literal-IP short-circuiting and dual-stack handling
+- recency-aware outage recovery for `DNS`, `Internet`, and `Quality`
+
+### Changed
+- bumped minimum supported platform to **macOS 26+** (Swift 6.2)
+- replaced legacy `NSImage.lockFocus()` rendering with `NSImage(size:flipped:drawingHandler:)` and wired status item accessibility labels
+- replaced `@unchecked Sendable` + `NSLock` synchronization in probe runners with `Synchronization.Mutex`
+- updated README, documentation, and Light/Dark screenshots
+
+### Fixed
+- scaled `SnapshotFreshnessPolicy` dynamically with the active refresh cadence so slow custom intervals no longer trigger false `Stale` states
+- fixed `scripts/package_app.sh` binary resolution under Swift 6.4 using `swift build --show-bin-path`
+- prevented `.transient` popover click-to-close from immediately reopening and routed popover keyboard shortcuts to SignalBar
+- prevented `1m` X-axis tick labels from clipping on 12-hour locales
+
+### Tested
+- `./scripts/lint.sh` (SwiftFormat `0.58.7` + SwiftLint)
+- `swift build` & `swift test` (109 passed)
+- 12-scenario network fault & performance verification in a macOS 26 Tart VM
+- local notarized GitHub release packaging, stapling, Gatekeeper verification, and publishing
+
 ## [0.2.1] - 2026-03-30
 
 ### Fixed
