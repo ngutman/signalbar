@@ -32,6 +32,13 @@ done
 resolve_binary() {
   local configuration="$1"
   local arch="$2"
+  local bin_path
+  bin_path="$(swift build -c "$configuration" --arch "$arch" --show-bin-path 2>/dev/null || true)"
+  if [[ -n "$bin_path" && -x "${bin_path}/${APP_NAME}" ]]; then
+    echo "${bin_path}/${APP_NAME}"
+    return 0
+  fi
+
   local candidate="$ROOT_DIR/.build/${arch}-apple-macosx/${configuration}/${APP_NAME}"
   if [[ -x "$candidate" ]]; then
     echo "$candidate"
@@ -79,7 +86,7 @@ cat > "$APP_CONTENTS/Info.plist" <<PLIST
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>${MARKETING_VERSION}</string>
     <key>CFBundleVersion</key><string>${BUILD_NUMBER}</string>
-    <key>LSMinimumSystemVersion</key><string>14.0</string>
+    <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>LSUIElement</key><true/>
     <key>CFBundleIconFile</key><string>${ICON_NAME}</string>
     <key>NSHighResolutionCapable</key><true/>

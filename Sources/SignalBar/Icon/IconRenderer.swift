@@ -34,35 +34,23 @@ enum IconRenderer {
         displayMode: MenuBarDisplayMode,
         colorMode: MenuBarColorMode) -> NSImage
     {
-        let image = NSImage(size: size)
-        image.lockFocus()
-
-        let alphaMultiplier: CGFloat = state.isDimmed ? 0.5 : 1.0
-        switch displayMode {
-        case .semanticBars:
+        let image = NSImage(size: size, flipped: false) { _ in
+            let alphaMultiplier: CGFloat = state.isDimmed ? 0.5 : 1.0
             drawBars(
-                geometries: semanticBarGeometries,
+                geometries: displayMode == .semanticBars ? semanticBarGeometries : segmentedPipelineGeometries,
                 states: state.bars,
                 colorMode: colorMode,
                 alphaMultiplier: alphaMultiplier)
-        case .segmentedPipeline:
-            drawBars(
-                geometries: segmentedPipelineGeometries,
-                states: state.bars,
-                colorMode: colorMode,
-                alphaMultiplier: alphaMultiplier)
+            switch state.overlay {
+            case .none:
+                break
+            case .offlineSlash:
+                drawOfflineSlash(colorMode: colorMode, alphaMultiplier: alphaMultiplier)
+            case .watchedTargetBadge:
+                drawWatchedTargetBadge(colorMode: colorMode, alphaMultiplier: alphaMultiplier)
+            }
+            return true
         }
-
-        switch state.overlay {
-        case .none:
-            break
-        case .offlineSlash:
-            drawOfflineSlash(colorMode: colorMode, alphaMultiplier: alphaMultiplier)
-        case .watchedTargetBadge:
-            drawWatchedTargetBadge(colorMode: colorMode, alphaMultiplier: alphaMultiplier)
-        }
-
-        image.unlockFocus()
         image.isTemplate = colorMode == .monochrome
         return image
     }

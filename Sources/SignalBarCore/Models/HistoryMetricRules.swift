@@ -1,46 +1,42 @@
 import Foundation
 
 public enum HistoryMetricRules {
-    public static func qualityBand(for metric: HistoryMetric, value: Double?) -> MetricQualityBand {
-        guard let value else { return .unavailable }
+    public struct ThresholdBand: Sendable, Equatable {
+        public let range: Range<Double>
+        public let quality: MetricQualityBand
+    }
 
+    public static func thresholdBands(for metric: HistoryMetric) -> [ThresholdBand] {
         switch metric {
         case .ping:
-            switch value {
-            case ..<60:
-                return .good
-            case ..<120:
-                return .okay
-            case ..<250:
-                return .degraded
-            default:
-                return .bad
-            }
+            [
+                .init(range: 0 ..< 60, quality: .good),
+                .init(range: 60 ..< 120, quality: .okay),
+                .init(range: 120 ..< 250, quality: .degraded),
+                .init(range: 250 ..< .infinity, quality: .bad)
+            ]
         case .jitter:
-            switch value {
-            case ..<15:
-                return .good
-            case ..<30:
-                return .okay
-            case ..<60:
-                return .degraded
-            default:
-                return .bad
-            }
+            [
+                .init(range: 0 ..< 15, quality: .good),
+                .init(range: 15 ..< 30, quality: .okay),
+                .init(range: 30 ..< 60, quality: .degraded),
+                .init(range: 60 ..< .infinity, quality: .bad)
+            ]
         case .reliability:
-            switch value {
-            case let x where x >= 99:
-                return .good
-            case 95 ..< 99:
-                return .okay
-            case 80 ..< 95:
-                return .degraded
-            default:
-                return .bad
-            }
+            [
+                .init(range: 0 ..< 80, quality: .bad),
+                .init(range: 80 ..< 95, quality: .degraded),
+                .init(range: 95 ..< 99, quality: .okay),
+                .init(range: 99 ..< .infinity, quality: .good)
+            ]
         case .overview:
-            return .unavailable
+            []
         }
+    }
+
+    public static func qualityBand(for metric: HistoryMetric, value: Double?) -> MetricQualityBand {
+        guard let value else { return .unavailable }
+        return thresholdBands(for: metric).first { $0.range.contains(value) }?.quality ?? .unavailable
     }
 
     public static func upperBound(for metric: HistoryMetric, maxValue: Double) -> Double {

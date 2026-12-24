@@ -302,4 +302,72 @@ final class NetworkHealthSnapshotBuilderTests: XCTestCase {
         XCTAssertEqual(snapshot.controlTargets.compactMap(\.jitterMs), [50, 50, 20])
         XCTAssertEqual(snapshot.jitterMs, 50)
     }
+
+    func test_internetAndQualityBothRecoverAfterTwoCleanSweeps() {
+        let targets = ProbeTarget.defaultControlTargets
+        let dnsHistory = Dictionary(uniqueKeysWithValues: targets.map { target in
+            (
+                target.id,
+                [DNSProbeResult(
+                    targetID: target.id,
+                    startedAt: Date(timeIntervalSince1970: 300),
+                    durationMs: 12,
+                    success: true,
+                    resolvedAddresses: 2,
+                    failure: nil)])
+        })
+        let httpHistory = Dictionary(uniqueKeysWithValues: targets.map { target in
+            var entries = (0 ..< 6).map { idx in
+                HTTPProbeResult(
+                    targetID: target.id,
+                    startedAt: Date(timeIntervalSince1970: Double(301 + idx)),
+                    dnsMs: 10,
+                    connectMs: nil,
+                    tlsMs: nil,
+                    firstByteMs: nil,
+                    totalMs: 2500,
+                    statusCode: nil,
+                    success: false,
+                    reusedConnection: false,
+                    failure: .timeout)
+            }
+            entries.append(contentsOf: [
+                HTTPProbeResult(
+                    targetID: target.id,
+                    startedAt: Date(timeIntervalSince1970: 310),
+                    dnsMs: 8,
+                    connectMs: 10,
+                    tlsMs: 14,
+                    firstByteMs: 18,
+                    totalMs: 42,
+                    statusCode: target.expectedStatusCodes?.first,
+                    success: true,
+                    reusedConnection: false,
+                    failure: nil),
+                HTTPProbeResult(
+                    targetID: target.id,
+                    startedAt: Date(timeIntervalSince1970: 315),
+                    dnsMs: 8,
+                    connectMs: 10,
+                    tlsMs: 14,
+                    firstByteMs: 18,
+                    totalMs: 44,
+                    statusCode: target.expectedStatusCodes?.first,
+                    success: true,
+                    reusedConnection: false,
+                    failure: nil)
+            ])
+            return (target.id, entries)
+        })
+
+        let snapshot = PathDNSHealthSnapshotBuilder.makeSnapshot(
+            path: path,
+            controlTargets: targets,
+            dnsHistory: dnsHistory,
+            httpHistory: httpHistory,
+            at: Date(timeIntervalSince1970: 316))
+
+        XCTAssertEqual(snapshot.layers.map(\.status), [.healthy, .healthy, .healthy, .healthy])
+        XCTAssertEqual(snapshot.diagnosis.title, "Healthy")
+    }
 }

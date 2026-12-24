@@ -3,97 +3,64 @@ import SwiftUI
 
 @MainActor
 extension StatusItemController {
-    func rebuildMenu() {
-        menu.removeAllItems()
-
-        menu.addItem(makeOverviewCardItem())
-        menu.addItem(.separator())
-
-        let refreshItem = NSMenuItem(title: "Refresh now", action: #selector(refreshNow), keyEquivalent: "")
-        refreshItem.target = self
-        menu.addItem(refreshItem)
-
-        let pauseItem = NSMenuItem(
-            title: store.isPaused ? "Resume probing" : "Pause probing",
-            action: #selector(togglePauseProbing),
-            keyEquivalent: "")
-        pauseItem.target = self
-        menu.addItem(pauseItem)
-
-        let copyItem = NSMenuItem(
-            title: "Copy diagnostic summary",
-            action: #selector(copyDiagnosticSummary),
-            keyEquivalent: "")
-        copyItem.target = self
-        menu.addItem(copyItem)
-
-        menu.addItem(.separator())
-
-        let settingsItem = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
-        settingsItem.keyEquivalentModifierMask = [.command]
-        settingsItem.target = self
-        menu.addItem(settingsItem)
-
-        menu.addItem(.separator())
-
-        let quitItem = NSMenuItem(title: "Quit", action: #selector(quit), keyEquivalent: "")
-        quitItem.target = self
-        menu.addItem(quitItem)
+    func makePopover() -> NSPopover {
+        let card = MenuOverviewCardView(store: store, width: Self.menuCardWidth) { [weak self] action in
+            self?.performAction(action)
+        }
+        let host = NSHostingController(rootView: card)
+        host.sizingOptions = [.preferredContentSize, .intrinsicContentSize]
+        let popover = NSPopover()
+        popover.behavior = .transient
+        popover.contentViewController = host
+        popover.contentSize = host.preferredContentSize
+        return popover
     }
 
-    func makeOverviewCardItem() -> NSMenuItem {
-        makeMenuCardItem(
-            MenuOverviewCardView(store: store, width: Self.menuCardWidth),
-            width: Self.menuCardWidth)
+    static func requestsContextMenu(type: NSEvent.EventType?, modifiers: NSEvent.ModifierFlags) -> Bool {
+        type == .rightMouseDown || (type == .leftMouseDown && modifiers.contains(.control))
     }
 
-    func makeMenuCardItem(_ view: some View, width: CGFloat) -> NSMenuItem {
-        let item = NSMenuItem()
-        let hostingView = MenuCardHostingView(rootView: AnyView(view))
-        hostingView.menuWidth = width
-        hostingView.frame = NSRect(x: 0, y: 0, width: width, height: 10)
-        hostingView.layoutSubtreeIfNeeded()
-        hostingView.applyMeasuredHeight(hostingView.fittingSize.height, width: width)
-        item.view = hostingView
-        item.isEnabled = true
-        return item
-    }
-}
-
-private final class MenuCardHostingView: NSHostingView<AnyView> {
-    var menuWidth: CGFloat = 0
-    private var isApplyingMeasuredHeight = false
-
-    override var allowsVibrancy: Bool {
-        true
+    @objc func handleClick(_ button: NSStatusBarButton) {
+        let event = NSApp.currentEvent
+        if Self.requestsContextMenu(type: event?.type, modifiers: event?.modifierFlags ?? []) {
+            popover.close()
+            makeContextMenu().popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.maxY), in: button)
+        } else {
+            togglePopover(relativeTo: button)
+        }
     }
 
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
-        true
-    }
-
-    override func layout() {
-        super.layout()
-
-        guard !isApplyingMeasuredHeight, menuWidth > 0 else { return }
-        applyMeasuredHeight(fittingSize.height, width: menuWidth)
-    }
-
-    func applyMeasuredHeight(_ height: CGFloat, width: CGFloat) {
-        let targetHeight = ceil(max(1, height))
-        guard abs(frame.width - width) > 0.5 || abs(frame.height - targetHeight) > 0.5 else {
+    func togglePopover(relativeTo button: NSStatusBarButton) {
+        if popover.isShown {
+            popover.performClose(nil)
             return
         }
+        if store.shouldRefreshOnMenuOpen {
+            store.refreshNow()
+        }
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        NSApp.activate()
+    }
 
-        isApplyingMeasuredHeight = true
-        defer { isApplyingMeasuredHeight = false }
+    func makeContextMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        for action in MenuAction.allCases {
+            if action == .settings || action == .quit {
+                menu.addItem(.separator())
+            }
+            let item = menu.addItem(
+                withTitle: action.title(isPaused: store.isPaused),
+                action: #selector(handleMenuItem(_:)),
+                keyEquivalent: action == .settings ? "," : "")
+            item.target = self
+            item.tag = action.rawValue
+        }
+        return menu
+    }
 
-        frame = NSRect(x: 0, y: 0, width: width, height: targetHeight)
-        invalidateIntrinsicContentSize()
-        superview?.needsLayout = true
-        superview?.layoutSubtreeIfNeeded()
-        window?.contentView?.needsLayout = true
-        window?.contentView?.layoutSubtreeIfNeeded()
-        enclosingMenuItem?.menu?.update()
+    @objc private func handleMenuItem(_ item: NSMenuItem) {
+        guard let action = MenuAction(rawValue: item.tag) else { return }
+        performAction(action)
     }
 }

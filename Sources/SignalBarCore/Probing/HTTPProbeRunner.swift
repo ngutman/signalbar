@@ -1,19 +1,15 @@
 import Foundation
+import Synchronization
 
-private final class HTTPMetricsDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
-    private let lock = NSLock()
-    private var collectedMetrics: URLSessionTaskMetrics?
+private final class HTTPMetricsDelegate: NSObject, URLSessionTaskDelegate {
+    private let collectedMetrics = Mutex<URLSessionTaskMetrics?>(nil)
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
-        lock.lock()
-        collectedMetrics = metrics
-        lock.unlock()
+        collectedMetrics.withLock { $0 = metrics }
     }
 
     var metrics: URLSessionTaskMetrics? {
-        lock.lock()
-        defer { self.lock.unlock() }
-        return collectedMetrics
+        collectedMetrics.withLock { $0 }
     }
 }
 

@@ -55,6 +55,7 @@ extension HealthStore {
     }
 
     private var liveSnapshot: HealthSnapshot? {
-        freshnessPolicy.applying(to: snapshot, isPaused: isPaused, now: currentDate)
+        SnapshotFreshnessPolicy(configuration: cadenceConfiguration)
+            .applying(to: snapshot, isPaused: isPaused, now: currentDate)
     }
 }

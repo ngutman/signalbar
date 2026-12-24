@@ -103,13 +103,40 @@ final class ProbeHistoryStoreTests: XCTestCase {
         })
     }
 
+    func test_watchedTargetWithSameLabelDoesNotChangeControlMetrics() throws {
+        var store = ProbeHistoryStore()
+        let watched = try ProbeTarget(
+            kind: .watched, name: "Apple", url: XCTUnwrap(URL(string: "https://example.com")),
+            method: .head, interval: 15, timeout: 3)
+        for (time, success) in [(550.0, true), (600.0, false)] {
+            let result = HTTPProbeResult(
+                targetID: watched.id, startedAt: Date(timeIntervalSince1970: time), dnsMs: nil, connectMs: nil,
+                tlsMs: nil, firstByteMs: nil, totalMs: success ? 900 : nil, statusCode: success ? 200 : nil,
+                success: success, reusedConnection: false, failure: success ? nil : .timeout)
+            let target = TargetHealth(
+                id: watched.id, target: watched, medianLatencyMs: nil, jitterMs: nil, successRate: success ? 1 : 0,
+                lastFailureText: success ? nil : "Timeout", latestHTTP: result, latestDNS: nil)
+            store.record(makeSnapshot(at: time, dnsStatus: .healthy, pingMs: 42, watchedTarget: target))
+        }
+        let history = store.historySnapshot(for: .oneMinute, at: Date(timeIntervalSince1970: 600))
+        let ping = try XCTUnwrap(history.pingTimeline)
+        XCTAssertEqual(ping.points.compactMap(\.value), [42, 42])
+        XCTAssertFalse(ping.points.contains(where: \.hadFailure))
+        XCTAssertEqual(history.reliabilityTimeline?.latestValue, 100)
+        let contributions = try XCTUnwrap(history.breakdown(for: .ping)?.bucketDetails.last?.contributions)
+        XCTAssertEqual(contributions.map(\.isWatched), [false, true])
+        XCTAssertEqual(Set(contributions.map(\.id)).count, 2)
+        XCTAssertEqual(contributions.last?.failureText, "Timeout")
+    }
+
     private func makeSnapshot(
         at seconds: TimeInterval,
         dnsStatus: LayerStatus,
         pingMs: Double? = nil,
         jitterMs: Double? = nil,
         reliability: Double = 1,
-        httpFailure: Bool = false) -> HealthSnapshot
+        httpFailure: Bool = false,
+        watchedTarget: TargetHealth? = nil) -> HealthSnapshot
     {
         let date = Date(timeIntervalSince1970: seconds)
         let targetID = UUID(uuidString: "66666666-6666-6666-6666-666666666666")!
@@ -182,7 +209,7 @@ final class ProbeHistoryStoreTests: XCTestCase {
                     latestHTTP: latestHTTP,
                     latestDNS: nil)
             ],
-            watchedTarget: nil,
+            watchedTarget: watchedTarget,
             diagnosis: Diagnosis(layer: .unknown, scope: .none, severity: .healthy, title: "", summary: ""),
             isStale: false,
             overallScore: 1,

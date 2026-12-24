@@ -53,8 +53,26 @@ final class SettingsPaneSmokeTests: XCTestCase {
 
         XCTAssertEqual(SettingsView.preferredContentSize.width, 640)
         XCTAssertEqual(SettingsView.preferredContentSize.height, 560)
-        XCTAssertEqual(controller.window?.minSize.width, 640)
-        XCTAssertEqual(controller.window?.minSize.height, 560)
+        XCTAssertEqual(controller.window?.contentMinSize.width, 640)
+        XCTAssertEqual(controller.window?.contentMinSize.height, 560)
+    }
+
+    func test_groupedPanesFitResizableWindow() throws {
+        let store = try HealthStore(userDefaults: XCTUnwrap(UserDefaults(suiteName: #function)))
+        store.refreshCadenceProfile = .custom
+        let selection = SettingsSelection()
+        let controller = SettingsWindowController(store: store, selection: selection)
+        let window = try XCTUnwrap(controller.window)
+        let content = try XCTUnwrap(window.contentView)
+        for tab in SettingsTab.allCases {
+            selection.tab = tab
+            for size in [SettingsView.preferredContentSize, CGSize(width: 800, height: 680)] {
+                window.setContentSize(size)
+                content.layoutSubtreeIfNeeded()
+                XCTAssertEqual(content.bounds.size.width, size.width, accuracy: 1)
+                XCTAssertEqual(content.bounds.size.height, size.height, accuracy: 1)
+            }
+        }
     }
 
     func test_buildsGeneralPaneWithLaunchAtLoginApprovalAndErrorStates() {

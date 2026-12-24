@@ -27,7 +27,6 @@ final class HealthStore {
     @ObservationIgnored let settingsStore: SettingsStore
     @ObservationIgnored let healthEngine: HealthEngine
     @ObservationIgnored let launchAtLoginController: any LaunchAtLoginControlling
-    @ObservationIgnored let freshnessPolicy = SnapshotFreshnessPolicy()
     @ObservationIgnored var engineTask: Task<Void, Never>?
     @ObservationIgnored var clockTask: Task<Void, Never>?
 

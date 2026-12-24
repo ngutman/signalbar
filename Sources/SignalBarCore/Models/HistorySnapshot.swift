@@ -152,24 +152,27 @@ public struct LayerTimeline: Sendable, Codable, Equatable, Identifiable {
 
 public struct MetricBreakdownSeries: Sendable, Codable, Equatable, Identifiable {
     public let label: String
+    public let isWatched: Bool
     public let points: [MetricPoint]
     public let latestValue: Double?
     public let unitText: String
 
-    public init(label: String, points: [MetricPoint], latestValue: Double?, unitText: String) {
+    public init(label: String, isWatched: Bool = false, points: [MetricPoint], latestValue: Double?, unitText: String) {
         self.label = label
+        self.isWatched = isWatched
         self.points = points
         self.latestValue = latestValue
         self.unitText = unitText
     }
 
     public var id: String {
-        label
+        isWatched ? "watched:\(label)" : "control:\(label)"
     }
 }
 
 public struct MetricBucketContribution: Sendable, Codable, Equatable, Identifiable {
     public let label: String
+    public let isWatched: Bool
     public let value: Double?
     public let unitText: String
     public let qualityBand: MetricQualityBand
@@ -178,6 +181,7 @@ public struct MetricBucketContribution: Sendable, Codable, Equatable, Identifiab
 
     public init(
         label: String,
+        isWatched: Bool = false,
         value: Double?,
         unitText: String,
         qualityBand: MetricQualityBand,
@@ -185,6 +189,7 @@ public struct MetricBucketContribution: Sendable, Codable, Equatable, Identifiab
         failureText: String?)
     {
         self.label = label
+        self.isWatched = isWatched
         self.value = value
         self.unitText = unitText
         self.qualityBand = qualityBand
@@ -193,7 +198,7 @@ public struct MetricBucketContribution: Sendable, Codable, Equatable, Identifiab
     }
 
     public var id: String {
-        label
+        isWatched ? "watched:\(label)" : "control:\(label)"
     }
 }
 

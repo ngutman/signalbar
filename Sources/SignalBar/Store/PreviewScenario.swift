@@ -526,6 +526,7 @@ enum PreviewScenario: String, CaseIterable, Sendable {
     private func metricBreakdown(for metric: HistoryMetric, window: HistoryWindow, updatedAt: Date) -> MetricBreakdown {
         let startDate = updatedAt.addingTimeInterval(-window.duration)
         let sources = breakdownSources(for: metric)
+        let watchedName = previewWatchedTarget(at: updatedAt)?.target.name
         let stepDuration = window.duration / Double(max((sources.first?.value.count ?? 1) - 1, 1))
 
         let series = sources.map { label, samples in
@@ -538,6 +539,7 @@ enum PreviewScenario: String, CaseIterable, Sendable {
             }
             return MetricBreakdownSeries(
                 label: label,
+                isWatched: label == watchedName,
                 points: points,
                 latestValue: points.last?.value,
                 unitText: metric.unitText)
@@ -549,6 +551,7 @@ enum PreviewScenario: String, CaseIterable, Sendable {
                 let sample = samples[index]
                 return MetricBucketContribution(
                     label: label,
+                    isWatched: label == watchedName,
                     value: sample.value,
                     unitText: metric.unitText,
                     qualityBand: sample.band,

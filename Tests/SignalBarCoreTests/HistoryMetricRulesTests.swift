@@ -26,6 +26,26 @@ final class HistoryMetricRulesTests: XCTestCase {
         XCTAssertEqual(HistoryMetricRules.qualityBand(for: .reliability, value: 60), .bad)
     }
 
+    func test_bandsCoverEveryBoundaryAndDriveClassification() {
+        let thresholds: [(HistoryMetric, [Double])] = [
+            (.ping, [0, 60, 120, 250]),
+            (.jitter, [0, 15, 30, 60]),
+            (.reliability, [0, 80, 95, 99])
+        ]
+        for (metric, boundaries) in thresholds {
+            let bands = HistoryMetricRules.thresholdBands(for: metric)
+            XCTAssertEqual(bands.map(\.range.lowerBound), boundaries)
+            XCTAssertEqual(bands.map(\.range.upperBound), Array(boundaries.dropFirst()) + [.infinity])
+            for band in bands {
+                XCTAssertEqual(HistoryMetricRules.qualityBand(for: metric, value: band.range.lowerBound), band.quality)
+                XCTAssertEqual(
+                    HistoryMetricRules.qualityBand(for: metric, value: band.range.upperBound.nextDown),
+                    band.quality)
+            }
+        }
+        XCTAssertTrue(HistoryMetricRules.thresholdBands(for: .overview).isEmpty)
+    }
+
     func test_upperBoundsUseExpectedFloorAndRounding() {
         XCTAssertEqual(HistoryMetricRules.upperBound(for: .ping, maxValue: 0), 300)
         XCTAssertEqual(HistoryMetricRules.upperBound(for: .ping, maxValue: 333), 400)

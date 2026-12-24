@@ -12,13 +12,6 @@ enum MenuFormatters {
         return formatter
     }()
 
-    static let axisTime: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.timeStyle = .short
-        formatter.dateStyle = .none
-        return formatter
-    }()
-
     static let relative: RelativeDateTimeFormatter = {
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .short
@@ -32,11 +25,25 @@ enum MenuPalette {
     static let degraded = Color(nsColor: .systemOrange)
     static let bad = Color(nsColor: .systemRed)
     static let unavailable = Color.secondary
-    static let cardBackground = Color(nsColor: .controlBackgroundColor).opacity(0.55)
-    static let sectionBorder = Color.primary.opacity(0.08)
-    static let plotBackground = Color.white.opacity(0.035)
-    static let plotBorder = Color.white.opacity(0.08)
-    static let grid = Color.white.opacity(0.08)
+
+    static func layer(_ status: LayerStatus) -> Color {
+        switch status {
+        case .healthy: good
+        case .degraded: degraded
+        case .failed: bad
+        case .pending: unavailable.opacity(0.4)
+        case .unavailable: unavailable
+        }
+    }
+
+    static func target(_ tone: TargetRowTone) -> Color {
+        switch tone {
+        case .healthy: good
+        case .degraded: degraded
+        case .failed: bad
+        case .pending: unavailable
+        }
+    }
 }
 
 func formattedMetricValue(_ value: Double, metric: HistoryMetric) -> String {
@@ -63,24 +70,4 @@ func metricColor(for band: MetricQualityBand) -> Color {
     case .unavailable:
         MenuPalette.unavailable
     }
-}
-
-func qualityBand(for metric: HistoryMetric, value: Double) -> MetricQualityBand {
-    HistoryMetricRules.qualityBand(for: metric, value: value)
-}
-
-func metricUpperBound(metric: HistoryMetric, maxValue: Double) -> Double {
-    HistoryMetricRules.upperBound(for: metric, maxValue: maxValue)
-}
-
-func breakdownSeriesColor(index: Int) -> Color {
-    let palette: [Color] = [
-        .blue,
-        .mint,
-        .purple,
-        .pink,
-        .cyan,
-        .indigo
-    ]
-    return palette[index % palette.count]
 }

@@ -17,7 +17,7 @@ If your core path is healthy but a watched service is not, SignalBar keeps the c
 > SignalBar is still an early public prototype. The core architecture and test coverage are solid, but packaging, broader settings UX, and persistent history are still evolving.
 
 <p align="center">
-  <img src="docs/screenshots/readme-menu-jitter.png" alt="SignalBar menu screenshot showing healthy layers with jitter history and per-target contributors" width="460" />
+  <img src="docs/screenshots/readme-menu-jitter.png" alt="SignalBar popover showing elevated jitter, the four network layers and per-target readings" width="520" />
 </p>
 
 ## Why SignalBar exists
@@ -43,18 +43,20 @@ SignalBar currently includes:
 - live DNS probes against default control targets
 - live HTTPS probes against default control targets
 - derived quality signals from latency, jitter, and reliability
-- rolling in-memory history graphs
+- a Liquid Glass popover with four layer tiles and interactive Swift Charts for Ping, Jitter, Reliability and Overview
 - two toolbar display modes
 - two toolbar color modes
 - launch at login from `Settings… -> General`
 - a dedicated settings window for display, watched-target, and app-level preferences
 - focused tests for diagnosis, aggregation, history, store behavior, and UI mapping
 
+Click the menu bar icon to open the diagnosis. Hover over a chart to inspect the readings behind a spike. Right-click or Control-click the icon for refresh, pause or resume, copy diagnostics, Settings and Quit.
+
 ## How to build and run
 
 ### Requirements
-- macOS 14+
-- Xcode 16.1+ or a compatible Swift 6.1+ toolchain
+- macOS 26 or later
+- Xcode 26+ with Swift 6.2 or later and the macOS 26 SDK or newer
 
 ### Validate the repository
 ```bash
