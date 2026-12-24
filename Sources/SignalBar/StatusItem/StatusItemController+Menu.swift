@@ -17,7 +17,7 @@ extension StatusItemController {
     }
 
     static func requestsContextMenu(type: NSEvent.EventType?, modifiers: NSEvent.ModifierFlags) -> Bool {
-        type == .rightMouseUp || (type == .leftMouseUp && modifiers.contains(.control))
+        type == .rightMouseDown || (type == .leftMouseDown && modifiers.contains(.control))
     }
 
     @objc func handleClick(_ button: NSStatusBarButton) {
@@ -39,6 +39,7 @@ extension StatusItemController {
             store.refreshNow()
         }
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        NSApp.activate()
     }
 
     func makeContextMenu() -> NSMenu {

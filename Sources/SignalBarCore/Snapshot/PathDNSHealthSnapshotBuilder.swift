@@ -308,7 +308,8 @@ public enum PathDNSHealthSnapshotBuilder {
             guard let entries = history[target.id], !entries.isEmpty else { return nil }
             return entries
         }
-        guard !reportingHistories.isEmpty,
+        guard !targets.isEmpty,
+              reportingHistories.count == targets.count,
               reportingHistories.allSatisfy({ $0.count >= 2 })
         else {
             return nil

@@ -28,7 +28,7 @@ final class StatusItemController: NSObject {
         super.init()
         statusItem.button?.target = self
         statusItem.button?.action = #selector(handleClick(_:))
-        statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        statusItem.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])
         observeStore()
         updateStatusItem()
     }

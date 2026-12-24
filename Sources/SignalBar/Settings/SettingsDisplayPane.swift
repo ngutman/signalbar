@@ -6,13 +6,19 @@ struct SettingsDisplayPane: View {
     var body: some View {
         Form {
             Section("Menu bar") {
-                Picker("Icon style", selection: Binding(get: { store.displayMode }, set: store.setDisplayMode)) {
+                Picker("Icon style", selection: Binding(
+                    get: { store.displayMode },
+                    set: { store.setDisplayMode($0) }))
+                {
                     ForEach(MenuBarDisplayMode.allCases, id: \.self) { mode in
                         Text(mode.displayName).tag(mode)
                     }
                 }
                 .help(store.displayMode.detailText)
-                Picker("Color style", selection: Binding(get: { store.colorMode }, set: store.setColorMode)) {
+                Picker("Color style", selection: Binding(
+                    get: { store.colorMode },
+                    set: { store.setColorMode($0) }))
+                {
                     ForEach(MenuBarColorMode.allCases, id: \.self) { mode in
                         Text(mode.displayName).tag(mode)
                     }

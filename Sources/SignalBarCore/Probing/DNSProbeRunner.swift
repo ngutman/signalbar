@@ -15,6 +15,7 @@ private final class DNSSDProbeContext: @unchecked Sendable {
     private var timeoutTimer: DispatchSourceTimer?
     private var noRecordsGraceTimer: DispatchSourceTimer?
     private var retainedSelf: Unmanaged<DNSSDProbeContext>?
+    private var probeTimeout: TimeInterval = 2.5
     private var resolvedAddresses = 0
     private var noSuchRecordCount = 0
     private var didFinishOnQueue = false
@@ -48,6 +49,7 @@ private final class DNSSDProbeContext: @unchecked Sendable {
 
     private func startOnQueue(host: String, timeout: TimeInterval) {
         guard !didFinishOnQueue, hasPendingContinuation else { return }
+        probeTimeout = timeout
 
         let unmanaged = Unmanaged.passRetained(self)
         var createdRef: DNSServiceRef?
@@ -135,8 +137,9 @@ private final class DNSSDProbeContext: @unchecked Sendable {
 
     private func scheduleNoRecordsGraceTimer() {
         guard noRecordsGraceTimer == nil else { return }
+        let graceSeconds = max(0.05, min(probeTimeout, 0.75))
         let graceTimer = DispatchSource.makeTimerSource(queue: queue)
-        graceTimer.schedule(deadline: .now() + .milliseconds(150))
+        graceTimer.schedule(deadline: .now() + graceSeconds)
         graceTimer.setEventHandler { [weak self] in
             guard let self, !didFinishOnQueue else { return }
             if resolvedAddresses > 0 {
@@ -232,8 +235,12 @@ private final class DNSSDProbeContext: @unchecked Sendable {
 public struct DNSProbeRunner: DNSProbing {
     private let queue: DispatchQueue
 
-    public init(queue: DispatchQueue = DispatchQueue(label: "dev.signalbar.dns-probe")) {
-        self.queue = queue
+    public init(queue: DispatchQueue? = nil) {
+        if let queue {
+            self.queue = DispatchQueue(label: "dev.signalbar.dns-probe", target: queue)
+        } else {
+            self.queue = DispatchQueue(label: "dev.signalbar.dns-probe")
+        }
     }
 
     public func probe(target: ProbeTarget) async -> DNSProbeResult {

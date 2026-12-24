@@ -70,9 +70,9 @@ final class StatusItemControllerTests: XCTestCase {
     }
 
     func test_rightClickAndControlClickRouteToContextMenu() {
-        XCTAssertTrue(StatusItemController.requestsContextMenu(type: .rightMouseUp, modifiers: []))
-        XCTAssertTrue(StatusItemController.requestsContextMenu(type: .leftMouseUp, modifiers: [.control]))
-        XCTAssertFalse(StatusItemController.requestsContextMenu(type: .leftMouseUp, modifiers: []))
+        XCTAssertTrue(StatusItemController.requestsContextMenu(type: .rightMouseDown, modifiers: []))
+        XCTAssertTrue(StatusItemController.requestsContextMenu(type: .leftMouseDown, modifiers: [.control]))
+        XCTAssertFalse(StatusItemController.requestsContextMenu(type: .leftMouseDown, modifiers: []))
         XCTAssertFalse(StatusItemController.requestsContextMenu(type: nil, modifiers: []))
     }
 

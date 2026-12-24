@@ -38,12 +38,18 @@ struct MenuHistorySectionView: View {
 
     private var selectors: some View {
         HStack(spacing: 12) {
-            Picker("Metric", selection: Binding(get: { store.historyMetric }, set: store.setHistoryMetric)) {
+            Picker("Metric", selection: Binding(
+                get: { store.historyMetric },
+                set: { store.setHistoryMetric($0) }))
+            {
                 ForEach(HistoryMetric.allCases, id: \.self) { metric in
                     Text(metric.displayName).tag(metric)
                 }
             }
-            Picker("Window", selection: Binding(get: { store.timelineWindow }, set: store.setTimelineWindow)) {
+            Picker("Window", selection: Binding(
+                get: { store.timelineWindow },
+                set: { store.setTimelineWindow($0) }))
+            {
                 ForEach(HistoryWindow.allCases, id: \.self) { window in
                     Text(window.displayName).tag(window)
                 }

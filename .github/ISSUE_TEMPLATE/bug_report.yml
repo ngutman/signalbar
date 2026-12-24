@@ -46,7 +46,7 @@ body:
     id: macos
     attributes:
       label: macOS version
-      placeholder: macOS 14.7 or macOS 15.0
+      placeholder: macOS 26.4
   - type: textarea
     id: logs
     attributes:
