@@ -1,36 +1,15 @@
-// swift-tools-version: 6.1
+// swift-tools-version: 6.2
 import PackageDescription
 
 let package = Package(
     name: "SignalBar",
-    platforms: [
-        .macOS(.v14)
-    ],
+    platforms: [.macOS(.v26)],
     products: [
         .executable(name: "SignalBar", targets: ["SignalBar"])
     ],
     targets: [
-        .target(
-            name: "SignalBarCore",
-            swiftSettings: [
-                .enableUpcomingFeature("StrictConcurrency")
-            ]),
-        .executableTarget(
-            name: "SignalBar",
-            dependencies: ["SignalBarCore"],
-            swiftSettings: [
-                .enableUpcomingFeature("StrictConcurrency")
-            ]),
-        .testTarget(
-            name: "SignalBarCoreTests",
-            dependencies: ["SignalBarCore"],
-            swiftSettings: [
-                .enableUpcomingFeature("StrictConcurrency")
-            ]),
-        .testTarget(
-            name: "SignalBarTests",
-            dependencies: ["SignalBar"],
-            swiftSettings: [
-                .enableUpcomingFeature("StrictConcurrency")
-            ])
+        .target(name: "SignalBarCore"),
+        .executableTarget(name: "SignalBar", dependencies: ["SignalBarCore"]),
+        .testTarget(name: "SignalBarCoreTests", dependencies: ["SignalBarCore"]),
+        .testTarget(name: "SignalBarTests", dependencies: ["SignalBar"])
     ])

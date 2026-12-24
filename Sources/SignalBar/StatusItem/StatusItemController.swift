@@ -1,10 +1,9 @@
 import AppKit
 import Observation
-import SignalBarCore
 
 @MainActor
-final class StatusItemController: NSObject, NSMenuDelegate {
-    static let menuCardWidth: CGFloat = 456
+final class StatusItemController: NSObject {
+    static let menuCardWidth: CGFloat = 520
 
     let store: HealthStore
     private let statusBar: NSStatusBar
@@ -16,12 +15,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         return item
     }()
 
-    lazy var menu: NSMenu = {
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        menu.delegate = self
-        return menu
-    }()
+    lazy var popover = makePopover()
 
     init(
         store: HealthStore,
@@ -32,20 +26,16 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         self.statusBar = statusBar
         self.openSettingsHandler = openSettingsHandler
         super.init()
-        rebuildMenu()
-        statusItem.menu = menu
+        statusItem.button?.target = self
+        statusItem.button?.action = #selector(handleClick(_:))
+        statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         observeStore()
         updateStatusItem()
     }
 
     private func observeStore() {
         withObservationTracking {
-            _ = self.store.watchedTarget
-            _ = self.store.snapshot
-            _ = self.store.toolbarHistorySnapshot
-            _ = self.store.currentDate
-            _ = self.store.updatedAt
-            _ = self.store.isPaused
+            _ = self.store.toolbarState
             _ = self.store.displayMode
             _ = self.store.colorMode
         } onChange: { [weak self] in
@@ -64,26 +54,6 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             displayMode: store.displayMode,
             colorMode: store.colorMode)
         statusItem.button?.toolTip = toolbarState.tooltip
-        if statusItem.menu == nil {
-            statusItem.menu = menu
-        }
+        statusItem.button?.setAccessibilityLabel(toolbarState.accessibilityLabel)
     }
-
-    func menuWillOpen(_ menu: NSMenu) {
-        guard menu === self.menu else { return }
-        rebuildMenu()
-        if store.shouldRefreshOnMenuOpen {
-            store.refreshNow()
-        }
-    }
-
-    #if DEBUG
-    var debugMenu: NSMenu {
-        menu
-    }
-
-    var debugStatusItem: NSStatusItem {
-        statusItem
-    }
-    #endif
 }

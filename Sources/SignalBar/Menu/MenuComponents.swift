@@ -1,156 +1,96 @@
 import SignalBarCore
 import SwiftUI
 
-struct MenuHeaderBadgeState: Identifiable, Equatable {
-    enum Tone: Equatable {
-        case neutral
-        case accent
-        case warning
-    }
-
-    let label: String
-    let tone: Tone
-
-    var id: String {
-        label
-    }
-}
-
-struct MenuCardSection<Content: View>: View {
-    @ViewBuilder let content: Content
+struct MenuChip: View {
+    let text: String
+    let color: Color
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            content
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(MenuPalette.cardBackground))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(MenuPalette.sectionBorder, lineWidth: 1))
-    }
-}
-
-struct MenuHeaderBadgeView: View {
-    let state: MenuHeaderBadgeState
-
-    var body: some View {
-        Text(state.label)
-            .font(.caption2)
-            .fontWeight(.semibold)
+        Text(text)
+            .font(.caption.weight(.medium))
+            .lineLimit(1)
+            .foregroundStyle(color)
             .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .foregroundStyle(foregroundColor)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(backgroundColor))
-    }
-
-    private var backgroundColor: Color {
-        switch state.tone {
-        case .neutral:
-            Color.primary.opacity(0.08)
-        case .accent:
-            Color.accentColor.opacity(0.18)
-        case .warning:
-            Color.orange.opacity(0.18)
-        }
-    }
-
-    private var foregroundColor: Color {
-        switch state.tone {
-        case .neutral:
-            .secondary
-        case .accent:
-            .accentColor
-        case .warning:
-            .orange
-        }
+            .padding(.vertical, 3)
+            .background(color.opacity(0.12), in: .capsule)
     }
 }
 
-struct MenuLayerRowView: View {
+struct MenuLayerTile: View {
     let row: LayerRowViewState
 
+    private var metric: String {
+        guard row.metricText != row.status.displayName else { return "—" }
+        let parts = row.metricText.components(separatedBy: " · ")
+        if row.layer == .quality, let jitter = parts.first(where: { $0.contains("jitter") }) {
+            return jitter
+        }
+        return parts.first ?? row.metricText
+    }
+
     var body: some View {
-        HStack(spacing: 10) {
-            Circle()
-                .fill(statusColor)
-                .frame(width: 8, height: 8)
-            Text(row.layer.displayName)
-                .font(.subheadline)
-                .fontWeight(.medium)
-            Spacer(minLength: 8)
-            Text(row.status.displayName)
-                .font(.caption)
-                .foregroundStyle(statusColor)
-            Text(row.metricText)
-                .font(.subheadline)
-                .fontWeight(.semibold)
+        let color = MenuPalette.layer(row.status)
+        VStack(alignment: .leading, spacing: 4) {
+            Capsule()
+                .fill(color)
+                .frame(height: 3)
+                .padding(.bottom, 3)
+            Text(row.layer.displayName.uppercased())
+                .font(.caption.weight(.semibold))
+                .tracking(0.7)
+                .foregroundStyle(.secondary)
+            Text(metric)
+                .font(.system(size: 15, weight: .bold))
                 .monospacedDigit()
                 .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(height: 19)
+            Text(row.status.displayName)
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
-    }
-
-    private var statusColor: Color {
-        Self.color(for: row.status)
-    }
-
-    static func color(for status: LayerStatus) -> Color {
-        switch status {
-        case .healthy:
-            .secondary
-        case .degraded:
-            MenuPalette.degraded
-        case .failed:
-            MenuPalette.bad
-        case .pending, .unavailable:
-            .secondary.opacity(0.7)
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: 14)
+                .fill(color.opacity(0.045))
+                .glassEffect(.regular, in: .rect(cornerRadius: 14))
         }
+        .help("\(row.metricText)\n\(row.detailText)")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(row.layer.displayName)
+        .accessibilityValue("\(row.status.displayName), \(row.metricText). \(row.detailText)")
     }
 }
 
-struct MenuTargetRowView: View {
-    let row: TargetRowViewState
+struct MenuReadingRow: View {
+    let label: String
+    let value: String
+    let color: Color
+    var detail: String?
+    var isWatched = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 10) {
-                Circle()
-                    .fill(toneColor)
-                    .frame(width: 7, height: 7)
-                Text(row.labelText)
-                    .font(.subheadline)
-                    .lineLimit(1)
-                Spacer(minLength: 8)
-                Text(row.statusText)
-                    .font(.subheadline)
-                    .fontWeight(.semibold)
-                    .monospacedDigit()
-                    .foregroundStyle(toneColor)
+        HStack(spacing: 7) {
+            Circle().fill(color).frame(width: 7, height: 7)
+            Text(label)
+                .truncationMode(.middle)
+            if isWatched {
+                MenuChip(text: "Watched", color: .accentColor)
             }
-            if let detailText = row.detailText {
-                Text(detailText)
-                    .font(.caption)
+            Spacer(minLength: 6)
+            if let detail {
+                Text(detail)
                     .foregroundStyle(.secondary)
-                    .padding(.leading, 17)
             }
+            Text(value)
+                .fontWeight(.semibold)
+                .monospacedDigit()
+                .layoutPriority(1)
         }
-    }
-
-    private var toneColor: Color {
-        switch row.tone {
-        case .healthy:
-            .secondary
-        case .degraded:
-            MenuPalette.degraded
-        case .failed:
-            MenuPalette.bad
-        case .pending:
-            .secondary.opacity(0.7)
-        }
+        .font(.callout)
+        .lineLimit(1)
+        .frame(height: 20)
+        .accessibilityElement(children: .combine)
     }
 }

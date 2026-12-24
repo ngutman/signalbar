@@ -11,15 +11,14 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         self.selection = selection
 
         let hostingController = NSHostingController(rootView: SettingsView(store: store, selection: selection))
-        let window = NSWindow(contentViewController: hostingController)
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: SettingsView.preferredContentSize),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered,
+            defer: false)
         window.title = "SignalBar Settings"
-        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-        window.setContentSize(NSSize(
-            width: SettingsView.preferredContentSize.width,
-            height: SettingsView.preferredContentSize.height))
-        window.minSize = NSSize(
-            width: SettingsView.preferredContentSize.width,
-            height: SettingsView.preferredContentSize.height)
+        window.contentViewController = hostingController
+        window.contentMinSize = SettingsView.preferredContentSize
         window.center()
         window.isReleasedWhenClosed = false
         window.toolbarStyle = .preference
@@ -40,7 +39,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         store.refreshLaunchAtLoginState()
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
     }
 
     func windowDidBecomeKey(_ notification: Notification) {

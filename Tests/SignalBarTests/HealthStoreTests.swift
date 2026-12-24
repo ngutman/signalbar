@@ -86,7 +86,7 @@ final class HealthStoreTests: XCTestCase {
         XCTAssertEqual(secondStore.timelineWindow, .sixtyMinutes)
     }
 
-    func test_displayModeDefaultsToSegmentedLines() {
+    func test_displayModeDefaultsToSegmentedPipeline() {
         let defaults = UserDefaults(suiteName: #function)!
         defaults.removePersistentDomain(forName: #function)
 
@@ -101,10 +101,10 @@ final class HealthStoreTests: XCTestCase {
         defaults.removePersistentDomain(forName: suiteName)
 
         let firstStore = HealthStore(userDefaults: defaults)
-        firstStore.setDisplayMode(.segmentedPipeline)
+        firstStore.setDisplayMode(.semanticBars)
 
         let secondStore = HealthStore(userDefaults: defaults)
-        XCTAssertEqual(secondStore.displayMode, .segmentedPipeline)
+        XCTAssertEqual(secondStore.displayMode, .semanticBars)
     }
 
     func test_colorModeDefaultsToMonochrome() {
@@ -314,6 +314,34 @@ final class HealthStoreTests: XCTestCase {
 
         XCTAssertFalse(store.shouldRefreshOnMenuOpen)
         XCTAssertTrue(store.toolbarState.isDimmed)
+    }
+
+    func test_freshnessTracksActiveCadenceWithoutReplacingSnapshot() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: #function))
+        defaults.removePersistentDomain(forName: #function)
+        let date = Date(timeIntervalSince1970: 2000)
+        let store = HealthStore(updatedAt: date, userDefaults: defaults)
+        store.snapshot = liveSnapshot(generatedAt: date)
+
+        store.refreshCadenceProfile = .powerSaver
+        store.currentDate = date.addingTimeInterval(64)
+        XCTAssertFalse(store.toolbarState.isDimmed)
+        store.currentDate = date.addingTimeInterval(65)
+        XCTAssertTrue(store.shouldRefreshOnMenuOpen)
+
+        store.refreshCadenceProfile = .custom
+        store.customRefreshCadenceIntervalSeconds = 300
+        store.currentDate = date.addingTimeInterval(604)
+        XCTAssertFalse(store.isLiveDataStale)
+        XCTAssertFalse(store.shouldRefreshOnMenuOpen)
+        store.currentDate = date.addingTimeInterval(605)
+        XCTAssertTrue(store.toolbarState.isDimmed)
+
+        store.customRefreshCadenceIntervalSeconds = 5
+        store.currentDate = date.addingTimeInterval(29)
+        XCTAssertFalse(store.isLiveDataStale)
+        store.currentDate = date.addingTimeInterval(30)
+        XCTAssertTrue(store.isLiveDataStale)
     }
 
     private func liveSnapshot(generatedAt: Date) -> HealthSnapshot {

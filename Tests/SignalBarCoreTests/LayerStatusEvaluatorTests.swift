@@ -27,4 +27,35 @@ final class LayerStatusEvaluatorTests: XCTestCase {
                 .qualityLayerStatus(successRate: 1, medianLatencyMs: 120, jitterMs: 80, hasHTTPSamples: true),
             .degraded)
     }
+
+    func test_dnsAndInternetFastRecoverAfterCleanSweeps() {
+        XCTAssertEqual(
+            LayerStatusEvaluator.dnsLayerStatus(
+                successRate: 0.25,
+                medianLatencyMs: 12,
+                latestSweepSuccessRate: 1.0,
+                recentTwoSweepSuccessRate: 0.5),
+            .degraded)
+        XCTAssertEqual(
+            LayerStatusEvaluator.dnsLayerStatus(
+                successRate: 0.25,
+                medianLatencyMs: 12,
+                latestSweepSuccessRate: 1.0,
+                recentTwoSweepSuccessRate: 1.0),
+            .healthy)
+        XCTAssertEqual(
+            LayerStatusEvaluator.internetLayerStatus(
+                successRate: 0.25,
+                medianLatencyMs: 60,
+                latestSweepSuccessRate: 1.0,
+                recentTwoSweepSuccessRate: 0.5),
+            .degraded)
+        XCTAssertEqual(
+            LayerStatusEvaluator.internetLayerStatus(
+                successRate: 0.25,
+                medianLatencyMs: 60,
+                latestSweepSuccessRate: 1.0,
+                recentTwoSweepSuccessRate: 1.0),
+            .healthy)
+    }
 }

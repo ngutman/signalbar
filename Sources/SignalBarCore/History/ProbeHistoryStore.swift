@@ -1,8 +1,13 @@
 import Foundation
 
 struct ProbeHistoryStore: Sendable {
+    private struct Source: Sendable, Hashable {
+        let name: String
+        let isWatched: Bool
+    }
+
     private struct Contribution: Sendable, Equatable {
-        let label: String
+        let source: Source
         let metric: HistoryMetric
         let value: Double?
         let hadFailure: Bool
@@ -56,12 +61,12 @@ struct ProbeHistoryStore: Sendable {
     mutating func record(_ snapshot: HealthSnapshot) {
         let statuses = Dictionary(uniqueKeysWithValues: snapshot.layers.map { ($0.layer, $0.status) })
         let allTargets = snapshot.controlTargets + [snapshot.watchedTarget].compactMap(\.self)
-        let latestSuccessfulHTTPDurations = allTargets.compactMap { targetHealth -> Double? in
+        let latestSuccessfulHTTPDurations = snapshot.controlTargets.compactMap { targetHealth -> Double? in
             guard let latestHTTP = targetHealth.latestHTTP, latestHTTP.success else { return nil }
             return latestHTTP.totalMs
         }
-        let hasHTTPEvidence = allTargets.contains { $0.latestHTTP != nil }
-        let hadFailure = allTargets.contains { $0.latestHTTP?.success == false }
+        let hasHTTPEvidence = snapshot.controlTargets.contains { $0.latestHTTP != nil }
+        let hadFailure = snapshot.controlTargets.contains { $0.latestHTTP?.success == false }
 
         samples.append(
             Sample(
@@ -71,7 +76,7 @@ struct ProbeHistoryStore: Sendable {
                 jitterMs: snapshot.jitterMs,
                 reliabilityPercent: hasHTTPEvidence ? snapshot.reliability * 100 : nil,
                 hadFailure: hadFailure,
-                contributions: contributions(for: snapshot, targets: allTargets)))
+                contributions: contributions(for: allTargets)))
         prune(now: snapshot.generatedAt)
     }
 
@@ -121,8 +126,9 @@ struct ProbeHistoryStore: Sendable {
         samples.removeAll { $0.date < cutoff }
     }
 
-    private func contributions(for snapshot: HealthSnapshot, targets: [TargetHealth]) -> [Contribution] {
+    private func contributions(for targets: [TargetHealth]) -> [Contribution] {
         targets.flatMap { targetHealth in
+            let source = Source(name: targetHealth.target.name, isWatched: targetHealth.target.kind == .watched)
             let hasReliabilityEvidence = targetHealth.latestHTTP != nil || targetHealth.latestDNS != nil
             let latestHTTPFailure = targetHealth.latestHTTP?.success == false
             let latestDNSFailure = targetHealth.latestDNS?.success == false
@@ -130,19 +136,19 @@ struct ProbeHistoryStore: Sendable {
 
             return [
                 Contribution(
-                    label: targetHealth.target.name,
+                    source: source,
                     metric: .ping,
                     value: targetHealth.latestHTTP?.success == true ? targetHealth.latestHTTP?.totalMs : nil,
                     hadFailure: latestHTTPFailure,
                     failureText: latestHTTPFailure ? failureText : nil),
                 Contribution(
-                    label: targetHealth.target.name,
+                    source: source,
                     metric: .jitter,
                     value: targetHealth.jitterMs,
                     hadFailure: latestHTTPFailure,
                     failureText: latestHTTPFailure ? failureText : nil),
                 Contribution(
-                    label: targetHealth.target.name,
+                    source: source,
                     metric: .reliability,
                     value: hasReliabilityEvidence ? targetHealth.successRate * 100 : nil,
                     hadFailure: latestHTTPFailure || latestDNSFailure,
@@ -219,9 +225,9 @@ struct ProbeHistoryStore: Sendable {
     }
 
     private func metricBreakdown(for metric: HistoryMetric, buckets: [Bucket]) -> MetricBreakdown {
-        let labels = contributionLabels(for: metric, samples: buckets.flatMap(\.samples))
-        let series = labels.map { label in
-            breakdownSeries(for: label, metric: metric, buckets: buckets)
+        let sources = contributionSources(for: metric, samples: buckets.flatMap(\.samples))
+        let series = sources.map { source in
+            breakdownSeries(for: source, metric: metric, buckets: buckets)
         }
         let bucketDetails = buckets.map { bucket in
             bucketDetail(for: metric, bucket: bucket)
@@ -229,25 +235,25 @@ struct ProbeHistoryStore: Sendable {
         return MetricBreakdown(metric: metric, series: series, bucketDetails: bucketDetails)
     }
 
-    private func contributionLabels(for metric: HistoryMetric, samples: [Sample]) -> [String] {
-        var seen: Set<String> = []
-        var ordered: [String] = []
+    private func contributionSources(for metric: HistoryMetric, samples: [Sample]) -> [Source] {
+        var seen: Set<Source> = []
+        var ordered: [Source] = []
         for sample in samples {
-            for contribution in sample.contributions(for: metric) where seen.insert(contribution.label).inserted {
-                ordered.append(contribution.label)
+            for contribution in sample.contributions(for: metric) where seen.insert(contribution.source).inserted {
+                ordered.append(contribution.source)
             }
         }
         return ordered
     }
 
     private func breakdownSeries(
-        for label: String,
+        for source: Source,
         metric: HistoryMetric,
         buckets: [Bucket]) -> MetricBreakdownSeries
     {
         let points = buckets.map { bucket in
             let contributions = bucket.samples.compactMap { sample in
-                sample.contributions(for: metric).first(where: { $0.label == label })
+                sample.contributions(for: metric).first(where: { $0.source == source })
             }
             let value = median(of: contributions.compactMap(\.value))
             return MetricPoint(
@@ -258,16 +264,17 @@ struct ProbeHistoryStore: Sendable {
         }
 
         return MetricBreakdownSeries(
-            label: label,
+            label: source.name,
+            isWatched: source.isWatched,
             points: points,
             latestValue: points.last(where: { $0.value != nil })?.value,
             unitText: metric.unitText)
     }
 
     private func bucketDetail(for metric: HistoryMetric, bucket: Bucket) -> MetricBucketDetail {
-        let labels = contributionLabels(for: metric, samples: bucket.samples)
-        let contributions = labels.map { label in
-            bucketContribution(for: label, metric: metric, samples: bucket.samples)
+        let sources = contributionSources(for: metric, samples: bucket.samples)
+        let contributions = sources.map { source in
+            bucketContribution(for: source, metric: metric, samples: bucket.samples)
         }
         let aggregateValue = median(of: bucket.samples.compactMap { $0.value(for: metric) })
         return MetricBucketDetail(
@@ -279,18 +286,19 @@ struct ProbeHistoryStore: Sendable {
     }
 
     private func bucketContribution(
-        for label: String,
+        for source: Source,
         metric: HistoryMetric,
         samples: [Sample]) -> MetricBucketContribution
     {
         let contributions = samples.compactMap { sample in
-            sample.contributions(for: metric).first(where: { $0.label == label })
+            sample.contributions(for: metric).first(where: { $0.source == source })
         }
         let value = median(of: contributions.compactMap(\.value))
         let hadFailure = contributions.contains(where: \.hadFailure)
         let failureText = contributions.compactMap(\.failureText).last
         return MetricBucketContribution(
-            label: label,
+            label: source.name,
+            isWatched: source.isWatched,
             value: value,
             unitText: metric.unitText,
             qualityBand: HistoryMetricRules.qualityBand(for: metric, value: value),

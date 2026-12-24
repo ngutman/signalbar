@@ -135,9 +135,19 @@ public enum PathDNSHealthSnapshotBuilder {
 
         let dnsSuccessRate = SnapshotStatistics.successRate(for: allDNSSamples)
         let dnsMedianLatencyMs = SnapshotStatistics.median(of: allDNSSamples.filter(\.success).compactMap(\.durationMs))
+        let latestDNSSamples = enabledControlTargets.compactMap { dnsHistory[$0.id]?.last }
+        let latestDNSSuccessRate = latestDNSSamples.isEmpty
+            ? nil
+            : SnapshotStatistics.successRate(for: latestDNSSamples)
+        let recentTwoDNSSuccessRate = recentTwoSweepSuccessRate(
+            for: enabledControlTargets,
+            history: dnsHistory,
+            isSuccess: \.success)
         let dnsStatus = LayerStatusEvaluator.dnsLayerStatus(
             successRate: dnsSuccessRate,
-            medianLatencyMs: dnsMedianLatencyMs)
+            medianLatencyMs: dnsMedianLatencyMs,
+            latestSweepSuccessRate: latestDNSSuccessRate,
+            recentTwoSweepSuccessRate: recentTwoDNSSuccessRate)
         let dnsLayer = LayerSnapshotFactory.dnsLayer(
             status: dnsStatus,
             successRate: dnsSuccessRate,
@@ -213,9 +223,19 @@ public enum PathDNSHealthSnapshotBuilder {
         let httpSuccesses = allHTTPSamples.filter(\.success)
         let internetSuccessRate = SnapshotStatistics.successRate(for: allHTTPSamples)
         let internetMedianLatencyMs = SnapshotStatistics.median(of: httpSuccesses.compactMap(\.totalMs))
+        let latestHTTPSamples = enabledControlTargets.compactMap { httpHistory[$0.id]?.last }
+        let latestHTTPSuccessRate = latestHTTPSamples.isEmpty
+            ? nil
+            : SnapshotStatistics.successRate(for: latestHTTPSamples)
+        let recentTwoHTTPSuccessRate = recentTwoSweepSuccessRate(
+            for: enabledControlTargets,
+            history: httpHistory,
+            isSuccess: \.success)
         let internetStatus = LayerStatusEvaluator.internetLayerStatus(
             successRate: internetSuccessRate,
-            medianLatencyMs: internetMedianLatencyMs)
+            medianLatencyMs: internetMedianLatencyMs,
+            latestSweepSuccessRate: latestHTTPSuccessRate,
+            recentTwoSweepSuccessRate: recentTwoHTTPSuccessRate)
         let internetLayer = LayerSnapshotFactory.internetLayer(
             status: internetStatus,
             successRate: internetSuccessRate,
@@ -231,15 +251,23 @@ public enum PathDNSHealthSnapshotBuilder {
                 .quality,
                 explanation: "Quality depends on a reachable internet path.")
         } else {
+            let qualitySuccessRate = if internetStatus == .healthy,
+                                        let recentTwoHTTPSuccessRate,
+                                        recentTwoHTTPSuccessRate >= 0.995
+            {
+                recentTwoHTTPSuccessRate
+            } else {
+                internetSuccessRate
+            }
             qualityJitterMs = TargetHealthFactory.aggregateJitter(for: controlTargetHealths)
             qualityStatus = LayerStatusEvaluator.qualityLayerStatus(
-                successRate: internetSuccessRate,
+                successRate: qualitySuccessRate,
                 medianLatencyMs: internetMedianLatencyMs,
                 jitterMs: qualityJitterMs,
                 hasHTTPSamples: !allHTTPSamples.isEmpty)
             qualityLayer = LayerSnapshotFactory.qualityLayer(
                 status: qualityStatus,
-                successRate: internetSuccessRate,
+                successRate: qualitySuccessRate,
                 medianLatencyMs: internetMedianLatencyMs,
                 jitterMs: qualityJitterMs)
         }
@@ -269,5 +297,25 @@ public enum PathDNSHealthSnapshotBuilder {
             medianLatencyMs: medianLatencyMs,
             jitterMs: qualityJitterMs,
             reliability: reliability)
+    }
+
+    private static func recentTwoSweepSuccessRate<Sample>(
+        for targets: [ProbeTarget],
+        history: [UUID: [Sample]],
+        isSuccess: (Sample) -> Bool) -> Double?
+    {
+        let reportingHistories = targets.compactMap { target -> [Sample]? in
+            guard let entries = history[target.id], !entries.isEmpty else { return nil }
+            return entries
+        }
+        guard !reportingHistories.isEmpty,
+              reportingHistories.allSatisfy({ $0.count >= 2 })
+        else {
+            return nil
+        }
+        let recentSamples = reportingHistories.flatMap { $0.suffix(2) }
+        guard !recentSamples.isEmpty else { return nil }
+        let successes = recentSamples.count(where: isSuccess)
+        return Double(successes) / Double(recentSamples.count)
     }
 }

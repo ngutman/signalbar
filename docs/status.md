@@ -6,18 +6,19 @@ The repository is intended to be usable, buildable, and reviewable in public, bu
 
 ## Implemented today
 
-- live menu bar app for macOS 14+
+- live menu bar app for macOS 26+
 - segmented-line toolbar icon by default, with semantic bars also available
+- Liquid Glass diagnosis popover with layer tiles, a multiline diagnostic summary and a context menu for quick actions
 - live path monitoring
 - live DNS probing
 - live internet reachability probing
 - derived quality classification from latency, jitter, and reliability
-- watched-target support with a dedicated settings window editor
-- rolling in-memory history graphs
+- grouped General, Display, Targets and About settings with a watched-target editor
+- interactive Swift Charts with in-memory history, contributor readings and a four-layer timeline
 - refresh cadence presets plus a custom manual interval from the General settings pane
 - pause/resume probing
 - launch at login from the General settings pane
-- stale-state dimming
+- stale-state dimming that follows the active cadence, including custom intervals up to 300 seconds
 - source-based packaging, signing, notarization, verification, and local GitHub release scripts
 
 ## Good enough for public review

@@ -29,6 +29,15 @@ public struct ProbeCadenceConfiguration: Sendable, Equatable {
         self.lowPowerModeBackoffEnabled = lowPowerModeBackoffEnabled
     }
 
+    public var controlInterval: TimeInterval {
+        switch profile {
+        case .powerSaver: 30
+        case .balanced: 15
+        case .responsive: 10
+        case .custom: TimeInterval(resolvedCustomIntervalSeconds)
+        }
+    }
+
     public var resolvedCustomIntervalSeconds: Int {
         Self.clampCustomIntervalSeconds(customIntervalSeconds)
     }
@@ -52,7 +61,7 @@ struct ProbeCadenceResolver {
         configuration: ProbeCadenceConfiguration)
         -> EffectiveProbeSchedule
     {
-        let interval = interval(for: target, configuration: configuration)
+        let interval = target.kind == .custom ? target.interval : configuration.controlInterval
 
         switch target.kind {
         case .control:
@@ -68,25 +77,6 @@ struct ProbeCadenceResolver {
             return EffectiveProbeSchedule(
                 interval: interval,
                 initialOffset: interval / Double(controlCount * 2))
-        }
-    }
-
-    private func interval(for target: ProbeTarget, configuration: ProbeCadenceConfiguration) -> TimeInterval {
-        switch target.kind {
-        case .control, .watched:
-            switch configuration.profile {
-            case .powerSaver:
-                30
-            case .balanced:
-                15
-            case .responsive:
-                10
-            case .custom:
-                TimeInterval(configuration.resolvedCustomIntervalSeconds)
-            }
-
-        case .custom:
-            target.interval
         }
     }
 }

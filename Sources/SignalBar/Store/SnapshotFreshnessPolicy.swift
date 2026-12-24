@@ -2,7 +2,12 @@ import Foundation
 import SignalBarCore
 
 struct SnapshotFreshnessPolicy {
-    var staleThreshold: TimeInterval = 30
+    let staleThreshold: TimeInterval
+
+    init(configuration: ProbeCadenceConfiguration) {
+        // Allow two full cycles and five seconds for in-flight probes.
+        staleThreshold = max(30, 2 * configuration.controlInterval + 5)
+    }
 
     func applying(to snapshot: HealthSnapshot?, isPaused: Bool, now: Date) -> HealthSnapshot? {
         guard let snapshot else { return nil }

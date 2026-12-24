@@ -14,4 +14,6 @@ cp /tmp/signalbar-menu-card-overview.png "$OUTPUT_DIR/menu-overview.png"
 cp /tmp/signalbar-menu-card-reliability.png "$OUTPUT_DIR/menu-reliability.png"
 cp /tmp/signalbar-menu-card-empty-live.png "$OUTPUT_DIR/menu-empty-live.png"
 
+cp /tmp/signalbar-menu-card-jitter.png "$OUTPUT_DIR/readme-menu-jitter.png"
+
 echo "Wrote screenshots to $OUTPUT_DIR"

@@ -72,4 +72,51 @@ final class PathDNSHealthSnapshotBuilderTests: XCTestCase {
         XCTAssertEqual(snapshot.diagnosis.title, "DNS issue")
         XCTAssertEqual(snapshot.reliability, 0)
     }
+
+    func test_dnsRecoversFromFailedAfterCleanSweepsWithoutWaitingForFullWindowEviction() {
+        let targets = ProbeTarget.defaultControlTargets
+        let historyAfterOneCleanSweep = Dictionary(uniqueKeysWithValues: targets.map { target in
+            var entries = (0 ..< 6).map { idx in
+                DNSProbeResult(
+                    targetID: target.id,
+                    startedAt: Date(timeIntervalSince1970: Double(10 + idx)),
+                    durationMs: 2500,
+                    success: false,
+                    resolvedAddresses: 0,
+                    failure: .timeout)
+            }
+            entries.append(DNSProbeResult(
+                targetID: target.id,
+                startedAt: Date(timeIntervalSince1970: 20),
+                durationMs: 12,
+                success: true,
+                resolvedAddresses: 2,
+                failure: nil))
+            return (target.id, entries)
+        })
+
+        let recoveringSnapshot = PathDNSHealthSnapshotBuilder.makeSnapshot(
+            path: path,
+            controlTargets: targets,
+            dnsHistory: historyAfterOneCleanSweep,
+            at: Date(timeIntervalSince1970: 21))
+        XCTAssertEqual(recoveringSnapshot.layers.map(\.status), [.healthy, .degraded, .pending, .pending])
+
+        let historyAfterTwoCleanSweeps = historyAfterOneCleanSweep.mapValues { entries in
+            entries + [DNSProbeResult(
+                targetID: entries[0].targetID,
+                startedAt: Date(timeIntervalSince1970: 25),
+                durationMs: 10,
+                success: true,
+                resolvedAddresses: 2,
+                failure: nil)]
+        }
+
+        let recoveredSnapshot = PathDNSHealthSnapshotBuilder.makeSnapshot(
+            path: path,
+            controlTargets: targets,
+            dnsHistory: historyAfterTwoCleanSweeps,
+            at: Date(timeIntervalSince1970: 26))
+        XCTAssertEqual(recoveredSnapshot.layers.map(\.status), [.healthy, .healthy, .pending, .pending])
+    }
 }

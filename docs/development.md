@@ -1,8 +1,8 @@
 # Development
 
 ## Requirements
-- macOS 14+
-- Xcode 16.1+ or a compatible Swift 6.1+ toolchain
+- macOS 26 or later
+- Xcode 26+ with Swift 6.2 or later and the macOS 26 SDK or newer
 - Homebrew packages recommended for linting:
   - `swiftformat`
   - `swiftlint`
@@ -36,6 +36,8 @@ swift test
 ./scripts/lint.sh
 ```
 
+CI pins SwiftFormat 0.58.7 and uses SwiftLint. Newer SwiftFormat versions enable additional rules. To reproduce CI, put the pinned executable first on your command path for the lint command.
+
 ### Run the app locally
 ```bash
 ./run-menubar.sh
@@ -50,6 +52,8 @@ swift test
 ```bash
 ./scripts/render_screenshots.sh
 ```
+
+The render tests exercise all four history views, empty and offline states, and a watched failure in light and dark appearances. The script updates the documentation images from preview fixtures. To check the live glass effects and interaction, click the status item, change the metric, hover over the plot, and then Control-click the status item to check the action menu.
 
 ### Build and verify a local signed release
 ```bash

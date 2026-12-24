@@ -1,250 +1,116 @@
-import Observation
 import SignalBarCore
 import SwiftUI
 
 struct MenuHistorySectionView: View {
-    @Bindable var store: HealthStore
-    @State private var hoveredDate: Date?
-
-    private var snapshot: HistorySnapshot {
-        store.historySnapshot
-    }
-
-    private var selectedMetric: HistoryMetric {
-        store.historyMetric
-    }
-
-    private var selectedTimeline: MetricTimeline? {
-        snapshot.timeline(for: selectedMetric)
-    }
-
-    private var selectedBreakdown: MetricBreakdown? {
-        snapshot.breakdown(for: selectedMetric)
-    }
+    let store: HealthStore
+    @State private var selection: Date?
 
     var body: some View {
+        let snapshot = store.historySnapshot
+        let metric = store.historyMetric
         VStack(alignment: .leading, spacing: 10) {
-            headerRow
-            metricSelectorRow
-            windowSelectorRow
-            summaryRow
-
-            if selectedMetric == .overview {
+            selectors
+            if metric == .overview {
                 MenuOverviewTimelineGraphView(snapshot: snapshot)
-            } else if selectedMetric == .reliability,
-                      let selectedTimeline
-            {
-                MenuReliabilityHistoryView(
-                    timeline: selectedTimeline,
-                    breakdown: selectedBreakdown,
-                    hoveredDate: $hoveredDate)
-            } else if let selectedTimeline {
-                MenuNumericHistoryView(
-                    metric: selectedMetric,
-                    timeline: selectedTimeline,
-                    breakdown: selectedBreakdown,
-                    hoveredDate: $hoveredDate)
-            }
-        }
-    }
-
-    private var headerRow: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text("Network history")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Spacer(minLength: 8)
-            Text(snapshot.window.displayName)
-                .font(.caption2)
-                .fontWeight(.semibold)
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    private var metricSelectorRow: some View {
-        HStack(spacing: 6) {
-            ForEach(HistoryMetric.allCases, id: \.self) { metric in
-                Button(metric.displayName) {
-                    hoveredDate = nil
-                    store.setHistoryMetric(metric)
+                targetRows
+            } else if let timeline = snapshot.timeline(for: metric) {
+                let breakdown = snapshot.breakdown(for: metric)
+                let layout = MetricGraphSeriesLayout(timeline: timeline, breakdown: breakdown, selection: selection)
+                summary(timeline, point: layout.point)
+                Group {
+                    if metric == .reliability {
+                        MenuReliabilityHistoryView(timeline: timeline, point: layout.point)
+                    } else {
+                        MenuMetricGraphView(timeline: timeline, point: layout.point)
+                    }
                 }
-                .buttonStyle(MenuSegmentButtonStyle(isSelected: metric == selectedMetric))
-                .fixedSize(horizontal: true, vertical: false)
-            }
-            Spacer(minLength: 0)
-        }
-    }
-
-    private var windowSelectorRow: some View {
-        HStack(spacing: 6) {
-            ForEach(HistoryWindow.allCases, id: \.self) { window in
-                Button(window.displayName) {
-                    hoveredDate = nil
-                    store.setTimelineWindow(window)
+                .historyChart(snapshot: snapshot, timeline: timeline, selection: $selection)
+                if let breakdown, !breakdown.series.isEmpty {
+                    Divider()
+                    contributors(layout.contributions, breakdown: breakdown)
                 }
-                .buttonStyle(MenuSegmentButtonStyle(isSelected: window == snapshot.window, compact: true))
-                .fixedSize(horizontal: true, vertical: false)
             }
-            Spacer(minLength: 0)
         }
+        .onChange(of: store.historyMetric) { selection = nil }
+        .onChange(of: store.timelineWindow) { selection = nil }
+        .onDisappear { selection = nil }
     }
 
-    private var summaryRow: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(selectedMetric.displayName)
-                    .font(.headline)
-                    .fontWeight(.semibold)
-                Text(detailLine)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+    private var selectors: some View {
+        HStack(spacing: 12) {
+            Picker("Metric", selection: Binding(get: { store.historyMetric }, set: store.setHistoryMetric)) {
+                ForEach(HistoryMetric.allCases, id: \.self) { metric in
+                    Text(metric.displayName).tag(metric)
+                }
             }
-            Spacer(minLength: 8)
-            Text(valueLine)
+            Picker("Window", selection: Binding(get: { store.timelineWindow }, set: store.setTimelineWindow)) {
+                ForEach(HistoryWindow.allCases, id: \.self) { window in
+                    Text(window.displayName).tag(window)
+                }
+            }
+            .frame(width: 174)
+        }
+        .pickerStyle(.segmented)
+        .controlSize(.small)
+        .labelsHidden()
+    }
+
+    private func summary(_ timeline: MetricTimeline, point: MetricPoint?) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(timeline.metric.displayName)
                 .font(.headline)
-                .fontWeight(.semibold)
-                .foregroundStyle(valueColor)
-                .monospacedDigit()
-                .lineLimit(1)
-        }
-    }
-
-    private var detailLine: String {
-        if let hoveredDetail = hoveredBucketDetail {
-            return "\(MenuFormatters.historyTime.string(from: hoveredDetail.date)) · \(detailMetricText(for: hoveredDetail))"
-        }
-        if let timeline = selectedTimeline,
-           let medianValue = timeline.medianValue
-        {
-            return "median \(summaryValueText(medianValue, metric: timeline.metric))"
-        }
-        if selectedMetric == .overview {
-            return "link, dns, internet, and quality over time"
-        }
-        return "collecting enough data for a stable reading"
-    }
-
-    private func detailMetricText(for detail: MetricBucketDetail) -> String {
-        if let aggregateValue = detail.aggregateValue {
-            if detail.metric == .reliability {
-                return HistoryModeDisplayLogic.reliabilityValueText(aggregateValue)
+                .foregroundStyle(.primary)
+            if let median = timeline.medianValue {
+                Text("Median \(formattedMetricValue(median, metric: timeline.metric))")
             }
-            return "\(detail.metric.displayName) \(formattedMetricValue(aggregateValue, metric: detail.metric))"
+            Spacer()
+            if let point, selection != nil {
+                Text(MenuFormatters.historyTime.string(from: point.date))
+            } else {
+                Text("Latest")
+            }
+            Text(point?.value.map { formattedMetricValue($0, metric: timeline.metric) } ?? "No data")
+                .font(.title3.bold())
+                .foregroundStyle(metricColor(for: point?.qualityBand ?? .unavailable))
         }
-        return "No data"
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .monospacedDigit()
+        .accessibilityElement(children: .combine)
     }
 
-    private var valueLine: String {
-        if selectedMetric == .overview {
-            return snapshot.window.displayName
-        }
-        if let hoveredDetail = hoveredBucketDetail,
-           let aggregateValue = hoveredDetail.aggregateValue
-        {
-            return summaryValueText(aggregateValue, metric: hoveredDetail.metric)
-        }
-        if let timeline = selectedTimeline,
-           let latestValue = timeline.latestValue
-        {
-            return summaryValueText(latestValue, metric: timeline.metric)
-        }
-        return "No data"
-    }
-
-    private var valueColor: Color {
-        if let hoveredDetail = hoveredBucketDetail,
-           let aggregateValue = hoveredDetail.aggregateValue
-        {
-            return color(for: qualityBand(for: hoveredDetail.metric, value: aggregateValue))
-        }
-        if let timeline = selectedTimeline,
-           let latestBand = timeline.points.last(where: { $0.value != nil })?.qualityBand
-        {
-            return color(for: latestBand)
-        }
-        return .secondary
-    }
-
-    private var hoveredBucketDetail: MetricBucketDetail? {
-        guard let breakdown = selectedBreakdown else { return nil }
-        let fallbackDetail = breakdown.bucketDetails.last(where: {
-            $0.aggregateValue != nil || !$0.contributions.isEmpty
-        }) ?? breakdown.bucketDetails.last
-        guard let hoveredDate else { return fallbackDetail }
-        return breakdown.bucketDetails.min { lhs, rhs in
-            abs(lhs.date.timeIntervalSince(hoveredDate)) < abs(rhs.date.timeIntervalSince(hoveredDate))
+    private func contributors(_ contributions: [MetricBucketContribution], breakdown: MetricBreakdown) -> some View {
+        VStack(spacing: 3) {
+            if breakdown.metric == .reliability {
+                MenuReliabilityDetailView(contributions: contributions)
+            }
+            ForEach(breakdown.series) { series in
+                let entry = contributions.first { $0.id == series.id }
+                let value = entry?.value.map { formattedMetricValue($0, metric: breakdown.metric) }
+                let band = entry?.qualityBand ?? .unavailable
+                MenuReadingRow(
+                    label: series.label,
+                    value: value ?? "—",
+                    color: entry?.hadFailure == true ? MenuPalette.bad : metricColor(for: band),
+                    detail: entry?.failureText,
+                    isWatched: series.isWatched)
+            }
         }
     }
 
-    private func color(for band: MetricQualityBand) -> Color {
-        metricColor(for: band)
-    }
-
-    private func summaryValueText(_ value: Double, metric: HistoryMetric) -> String {
-        if metric == .reliability {
-            return HistoryModeDisplayLogic.reliabilityValueText(value)
-        }
-        return formattedMetricValue(value, metric: metric)
-    }
-}
-
-private struct MenuSegmentButtonStyle: ButtonStyle {
-    let isSelected: Bool
-    var compact: Bool = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.caption)
-            .fontWeight(isSelected ? .semibold : .medium)
-            .lineLimit(1)
-            .padding(.horizontal, compact ? 8 : 10)
-            .padding(.vertical, 5)
-            .foregroundStyle(foregroundColor(isPressed: configuration.isPressed))
-            .background(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(backgroundColor(isPressed: configuration.isPressed)))
-            .overlay(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .stroke(borderColor, lineWidth: 1))
-            .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-    }
-
-    private func backgroundColor(isPressed: Bool) -> Color {
-        if isSelected {
-            return Color.accentColor.opacity(isPressed ? 0.24 : 0.18)
-        }
-        return Color.white.opacity(isPressed ? 0.08 : 0.05)
-    }
-
-    private func foregroundColor(isPressed: Bool) -> Color {
-        if isSelected {
-            return .accentColor
-        }
-        return isPressed ? .primary : .secondary
-    }
-
-    private var borderColor: Color {
-        isSelected ? Color.accentColor.opacity(0.30) : Color.primary.opacity(0.08)
-    }
-}
-
-struct MenuNumericHistoryView: View {
-    let metric: HistoryMetric
-    let timeline: MetricTimeline
-    let breakdown: MetricBreakdown?
-    @Binding var hoveredDate: Date?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            MenuMetricGraphView(timeline: timeline, hoveredDate: $hoveredDate)
-            if let breakdown, !breakdown.bucketDetails.isEmpty {
-                Divider()
-                MenuMetricBreakdownSectionView(
-                    metric: metric,
-                    breakdown: breakdown,
-                    hoveredDate: $hoveredDate)
+    @ViewBuilder private var targetRows: some View {
+        let presentation = store.presentation
+        let rows = presentation.targetRows + [presentation.watchedTargetRow].compactMap(\.self)
+        if !rows.isEmpty {
+            Divider()
+            VStack(spacing: 3) {
+                ForEach(rows) { row in
+                    MenuReadingRow(
+                        label: row.labelText,
+                        value: row.statusText,
+                        color: MenuPalette.target(row.tone),
+                        detail: row.detailText)
+                }
             }
         }
     }
