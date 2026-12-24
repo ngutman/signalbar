@@ -60,8 +60,8 @@ On Apple Silicon with macOS 14 or later, install SignalBar with Homebrew:
 brew install --cask ngutman/tap/signalbar
 ```
 
-Or download the signed [SignalBar 0.2.1 ZIP](https://github.com/ngutman/signalbar/releases/download/v0.2.1/SignalBar-0.2.1.zip)
-from [GitHub Releases](https://github.com/ngutman/signalbar/releases/tag/v0.2.1).
+Or download the signed [SignalBar 0.3.0 ZIP](https://github.com/ngutman/signalbar/releases/download/v0.3.0/SignalBar-0.3.0.zip)
+from [GitHub Releases](https://github.com/ngutman/signalbar/releases/tag/v0.3.0).
 Unzip it and move **SignalBar.app** to **Applications**.
 
 Open **SignalBar** from Applications to start monitoring your network.
